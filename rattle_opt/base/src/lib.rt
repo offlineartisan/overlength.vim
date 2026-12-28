@@ -1,0 +1,87 @@
+#![targets("x86_64-linux")]
+#![total]
+
+ghost { from native.List use get_elem? };
+ghost { from Rattle.overlength_base.specs use effective_len, target_active, target_col };
+
+/// Computes effective overlength matching upstream `overlength#get_overlength()`.
+pub fn compute_overlength_base(
+    has_ft: u32,
+    ft_len: u32,
+    mode: u32,
+    tw: u32,
+    default_len: u32,
+) -> u32
+    ensures { result ≡ effective_len has_ft ft_len mode tw default_len }
+{
+    if has_ft != 0 {
+        return ft_len;
+    }
+    if mode > 0 {
+        if (mode == 1 && tw > 0) || mode == 2 {
+            tw
+        } else {
+            default_len
+        }
+    } else {
+        default_len
+    }
+}
+
+/// Baseline highlight state transition mirroring upstream `overlength#highlight()`:
+/// unconditionally clears and re-adds match, writing `[active, col, to_eol]` into `state[0..3]`.
+/// Returns number of matchadd/matchdelete operations performed.
+pub fn highlight_step_base(
+    enabled: u32,
+    has_ft: u32,
+    ft_len: u32,
+    mode: u32,
+    tw: u32,
+    default_len: u32,
+    grace: u32,
+    to_eol: u32,
+    state: &mut [u32],
+) -> u32
+    requires {
+        (3 ≤ length state.old)
+        × (ft_len < 100000)
+        × (tw < 100000)
+        × (default_len < 100000)
+        × (1 ≤ grace) × (grace < 1000)
+    }
+    ensures {
+        (length state.new ≡ length state.old)
+        × (get_elem? state.new 0 ≡ Some (target_active enabled (effective_len has_ft ft_len mode tw default_len)))
+        × (target_active enabled (effective_len has_ft ft_len mode tw default_len) ≡ 1 →
+            (get_elem? state.new 1 ≡ Some (target_col (effective_len has_ft ft_len mode tw default_len) grace to_eol))
+            × (get_elem? state.new 2 ≡ Some (cond (eqb to_eol 0) 0 1)))
+    }
+{
+    let mut ops: u32 = 0;
+    if state[0] != 0 {
+        state[0] = 0;
+        ops += 1;
+    }
+    let eff = compute_overlength_base(has_ft, ft_len, mode, tw, default_len);
+    if eff == 0 {
+        return ops;
+    }
+    if enabled != 0 {
+        let norm_eol: u32 = if to_eol == 0 { 0 } else { 1 };
+        let col = if norm_eol != 0 { eff + grace - 1 } else { eff + grace };
+        state[0] = 1;
+        state[1] = col;
+        state[2] = norm_eol;
+        ops += 1;
+    }
+    ops
+}
+
+#[test]
+fn test_overlength_base() {
+    let mut st: [u32; 3] = [0, 0, 0];
+    let _ops1 = highlight_step_base(1, 0, 0, 1, 0, 80, 1, 1, &mut st);
+    assert!(st[0] == 1 && st[1] == 80 && st[2] == 1);
+    let _ops2 = highlight_step_base(1, 0, 0, 1, 0, 80, 1, 1, &mut st);
+    assert!(st[0] == 1 && st[1] == 80 && st[2] == 1);
+}

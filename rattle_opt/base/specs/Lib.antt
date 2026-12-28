@@ -1,0 +1,21 @@
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, length, ltb, true, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌
+
+abbrev pub effective_len : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ
+effective_len has_ft ft_len mode tw default_len =
+    cond (eqb has_ft 0)
+        (cond (ltb 0 mode)
+            (cond (eqb mode 1)
+                (cond (ltb 0 tw) tw default_len)
+                (cond (eqb mode 2) tw default_len))
+            default_len)
+        ft_len
+
+abbrev pub target_active : ℕ → ℕ → ℕ
+target_active enabled eff =
+    cond (eqb enabled 0) 0 (cond (eqb eff 0) 0 1)
+
+abbrev pub target_col : ℕ → ℕ → ℕ → ℕ
+target_col eff grace to_eol =
+    cond (eqb to_eol 0) (eff + grace) (eff + grace - 1)

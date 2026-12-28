@@ -1,0 +1,79 @@
+#![targets("x86_64-linux")]
+#![total]
+
+ghost { from native.List use get_elem? };
+ghost { from Rattle.overlength_base.specs use effective_len, target_active, target_col };
+
+/// Optimized highlight transition: skips `matchdelete` + `matchadd` when the active
+/// window pattern is unchanged (`ops == 0`), proved to reach the exact same post-state.
+pub fn highlight_step_opt(
+    enabled: u32,
+    has_ft: u32,
+    ft_len: u32,
+    mode: u32,
+    tw: u32,
+    default_len: u32,
+    grace: u32,
+    to_eol: u32,
+    state: &mut [u32],
+) -> u32
+    requires {
+        (3 ≤ length state.old)
+        × (ft_len < 100000)
+        × (tw < 100000)
+        × (default_len < 100000)
+        × (1 ≤ grace) × (grace < 1000)
+    }
+    ensures {
+        (length state.new ≡ length state.old)
+        × (get_elem? state.new 0 ≡ Some (target_active enabled (effective_len has_ft ft_len mode tw default_len)))
+        × (target_active enabled (effective_len has_ft ft_len mode tw default_len) ≡ 1 →
+            (get_elem? state.new 1 ≡ Some (target_col (effective_len has_ft ft_len mode tw default_len) grace to_eol))
+            × (get_elem? state.new 2 ≡ Some (cond (eqb to_eol 0) 0 1)))
+    }
+{
+    if enabled == 0 {
+        if state[0] != 0 {
+            state[0] = 0;
+            return 1;
+        }
+        return 0;
+    }
+
+    let eff = overlength_base::compute_overlength_base(has_ft, ft_len, mode, tw, default_len);
+    if eff == 0 {
+        if state[0] != 0 {
+            state[0] = 0;
+            return 1;
+        }
+        return 0;
+    }
+
+    let norm_eol: u32 = if to_eol == 0 { 0 } else { 1 };
+    let col = if norm_eol != 0 { eff + grace - 1 } else { eff + grace };
+    if state[0] == 1 && state[1] == col && state[2] == norm_eol {
+        return 0;
+    }
+
+    let mut ops: u32 = 0;
+    if state[0] != 0 {
+        ops += 1;
+    }
+    state[0] = 1;
+    state[1] = col;
+    state[2] = norm_eol;
+    ops + 1
+}
+
+#[test]
+fn test_overlength_opt_parity() {
+    let mut sb: [u32; 3] = [0, 0, 0];
+    let mut so: [u32; 3] = [0, 0, 0];
+    let _ob1 = overlength_base::highlight_step_base(1, 0, 0, 1, 0, 80, 1, 1, &mut sb);
+    let _oo1 = highlight_step_opt(1, 0, 0, 1, 0, 80, 1, 1, &mut so);
+    assert!(sb[0] == so[0] && sb[1] == so[1] && sb[2] == so[2]);
+
+    let _ob2 = overlength_base::highlight_step_base(1, 0, 0, 1, 0, 80, 1, 1, &mut sb);
+    let _oo2 = highlight_step_opt(1, 0, 0, 1, 0, 80, 1, 1, &mut so);
+    assert!(sb[0] == so[0] && sb[1] == so[1] && sb[2] == so[2]);
+}

@@ -1,0 +1,16 @@
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "overlength_opt",
+    deps = [
+        "//base:overlength_base",
+        "@rattle//library/std",
+    ],
+    visibility = ["//:__subpackages__"],
+)
+
+rattle_test(
+    name = "overlength_opt_test",
+    size = "small",
+    crate = ":overlength_opt",
+)

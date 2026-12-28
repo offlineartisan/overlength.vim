@@ -1,0 +1,65 @@
+#![targets("x86_64-linux")]
+#![total]
+
+ghost { from native.List use get_elem? };
+ghost { from Rattle.overlength_base.specs use effective_len, target_active, target_col };
+
+#[unsafe(no_mangle)]
+pub extern "C" fn overlength_rattle_highlight_step_base(
+    enabled: u32,
+    has_ft: u32,
+    ft_len: u32,
+    mode: u32,
+    tw: u32,
+    default_len: u32,
+    grace: u32,
+    to_eol: u32,
+    state: &mut [u32],
+) -> u32
+    requires {
+        (3 ≤ length state.old)
+        × (ft_len < 100000)
+        × (tw < 100000)
+        × (default_len < 100000)
+        × (1 ≤ grace) × (grace < 1000)
+    }
+    ensures {
+        (length state.new ≡ length state.old)
+        × (get_elem? state.new 0 ≡ Some (target_active enabled (effective_len has_ft ft_len mode tw default_len)))
+        × (target_active enabled (effective_len has_ft ft_len mode tw default_len) ≡ 1 →
+            (get_elem? state.new 1 ≡ Some (target_col (effective_len has_ft ft_len mode tw default_len) grace to_eol))
+            × (get_elem? state.new 2 ≡ Some (cond (eqb to_eol 0) 0 1)))
+    }
+{
+    overlength_base::highlight_step_base(enabled, has_ft, ft_len, mode, tw, default_len, grace, to_eol, state)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn overlength_rattle_highlight_step_opt(
+    enabled: u32,
+    has_ft: u32,
+    ft_len: u32,
+    mode: u32,
+    tw: u32,
+    default_len: u32,
+    grace: u32,
+    to_eol: u32,
+    state: &mut [u32],
+) -> u32
+    requires {
+        (3 ≤ length state.old)
+        × (ft_len < 100000)
+        × (tw < 100000)
+        × (default_len < 100000)
+        × (1 ≤ grace) × (grace < 1000)
+    }
+    ensures {
+        (length state.new ≡ length state.old)
+        × (get_elem? state.new 0 ≡ Some (target_active enabled (effective_len has_ft ft_len mode tw default_len)))
+        × (target_active enabled (effective_len has_ft ft_len mode tw default_len) ≡ 1 →
+            (get_elem? state.new 1 ≡ Some (target_col (effective_len has_ft ft_len mode tw default_len) grace to_eol))
+            × (get_elem? state.new 2 ≡ Some (cond (eqb to_eol 0) 0 1)))
+    }
+{
+    overlength_opt::highlight_step_opt(enabled, has_ft, ft_len, mode, tw, default_len, grace, to_eol, state)
+}
